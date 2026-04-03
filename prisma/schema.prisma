@@ -1,0 +1,589 @@
+// Prisma schema for VeryProdoc
+// Auth is handled by Supabase — this schema tracks app-level profile data.
+// The User.id matches the Supabase auth.users UUID.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================
+// ENUMS
+// ============================================================
+
+enum Role {
+  ADMIN
+  PROVIDER
+  PATIENT
+}
+
+enum CareCategory {
+  CANCER
+  CARDIOVASCULAR
+  IMMUNIZATION
+  BEHAVIORAL
+  METABOLIC
+  GENERAL
+}
+
+enum ApplicableSex {
+  ALL
+  MALE
+  FEMALE
+}
+
+enum CareStatus {
+  DUE
+  OVERDUE
+  UP_TO_DATE
+  DECLINED
+  NOT_APPLICABLE
+}
+
+enum OutreachStatus {
+  PENDING
+  CONTACTED
+  SCHEDULED
+  COMPLETED
+}
+
+enum ChannelType {
+  WHATSAPP
+  WEBCHAT
+  VOICE
+}
+
+enum ConversationStatus {
+  ACTIVE
+  INACTIVE
+  CLOSED
+}
+
+enum MessageSender {
+  PATIENT
+  AGENT
+  BOT
+  SYSTEM
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  FILE
+  CARD
+  FORM
+  LOCATION
+  BUTTON
+}
+
+enum TaskPriority {
+  LOWEST
+  LOW
+  MEDIUM
+  HIGH
+  HIGHEST
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskType {
+  FOLLOW_UP
+  CALL_BACK
+  APPOINTMENT
+  REFERRAL
+  OTHER
+}
+
+enum TaskSource {
+  MANUAL
+  AI_GENERATED
+  SYSTEM
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum ContactStatus {
+  ACTIVE
+  UNSUBSCRIBED
+  BLOCKED
+}
+
+enum TemplateCategory {
+  MARKETING
+  AUTHENTICATION
+  UTILITY
+}
+
+enum TemplateStatus {
+  APPROVED
+  PENDING_APPROVAL
+  REJECTED
+}
+
+enum BroadcastStatus {
+  DRAFT
+  SCHEDULED
+  SENDING
+  COMPLETED
+  FAILED
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  ESCALATED
+  RESOLVED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+// ============================================================
+// USER PROFILE
+// ============================================================
+
+model User {
+  id        String   @id
+  name      String?
+  email     String   @unique
+  role      Role     @default(PATIENT)
+  avatarUrl String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Preventive care relations
+  patientCareRecords PatientCareRecord[] @relation("PatientRecords")
+  orderedCareRecords PatientCareRecord[] @relation("OrderingProvider")
+  patientOutreach    OutreachTask[]      @relation("OutreachPatient")
+  assignedOutreach   OutreachTask[]      @relation("OutreachAssignee")
+  patientActivityLogs ActivityLog[]      @relation("ActivityPatient")
+  performedLogs      ActivityLog[]       @relation("ActivityPerformer")
+
+  // CRM relations
+  assignedConversations Conversation[] @relation("ConversationAgent")
+  assignedTasks         Task[]         @relation("TaskAssignee")
+  createdTasks          Task[]         @relation("TaskCreator")
+  assignedTickets       Ticket[]       @relation("TicketAssignee")
+  chatSummaries         ChatSummary[]
+  createdBroadcasts     Broadcast[]
+
+  @@map("profiles")
+}
+
+// ============================================================
+// PREVENTIVE CARE (existing)
+// ============================================================
+
+model PreventiveCareItem {
+  id              String        @id @default(uuid())
+  name            String
+  category        CareCategory
+  description     String?
+  frequencyMonths Int           @default(12)
+  minAge          Int?
+  maxAge          Int?
+  applicableSex   ApplicableSex @default(ALL)
+  isActive        Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  careRecords PatientCareRecord[]
+
+  @@map("preventive_care_items")
+}
+
+model PatientCareRecord {
+  id                  String     @id @default(uuid())
+  patientId           String
+  careItemId          String
+  status              CareStatus @default(DUE)
+  lastCompletedDate   DateTime?
+  nextDueDate         DateTime?
+  overrideNextDueDate DateTime?
+  declineReason       String?
+  orderingProviderId  String?
+  notes               String?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  patient          User               @relation("PatientRecords", fields: [patientId], references: [id], onDelete: Cascade)
+  careItem         PreventiveCareItem @relation(fields: [careItemId], references: [id], onDelete: Cascade)
+  orderingProvider User?              @relation("OrderingProvider", fields: [orderingProviderId], references: [id], onDelete: SetNull)
+  outreachTasks    OutreachTask[]
+  activityLogs     ActivityLog[]
+
+  @@unique([patientId, careItemId])
+  @@index([patientId])
+  @@index([status])
+  @@index([nextDueDate])
+  @@map("patient_care_records")
+}
+
+model OutreachTask {
+  id           String         @id @default(uuid())
+  patientId    String
+  careRecordId String
+  assignedToId String
+  status       OutreachStatus @default(PENDING)
+  notes        String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  patient    User              @relation("OutreachPatient", fields: [patientId], references: [id], onDelete: Cascade)
+  careRecord PatientCareRecord @relation(fields: [careRecordId], references: [id], onDelete: Cascade)
+  assignedTo User              @relation("OutreachAssignee", fields: [assignedToId], references: [id], onDelete: Cascade)
+  activities ActivityLog[]
+
+  @@index([assignedToId])
+  @@index([status])
+  @@map("outreach_tasks")
+}
+
+model ActivityLog {
+  id             String   @id @default(uuid())
+  patientId      String
+  careRecordId   String?
+  outreachTaskId String?
+  action         String
+  performedById  String
+  createdAt      DateTime @default(now())
+
+  patient      User               @relation("ActivityPatient", fields: [patientId], references: [id], onDelete: Cascade)
+  careRecord   PatientCareRecord? @relation(fields: [careRecordId], references: [id], onDelete: SetNull)
+  outreachTask OutreachTask?      @relation(fields: [outreachTaskId], references: [id], onDelete: SetNull)
+  performedBy  User               @relation("ActivityPerformer", fields: [performedById], references: [id], onDelete: Cascade)
+
+  @@index([patientId])
+  @@map("activity_logs")
+}
+
+// ============================================================
+// CRM: CONTACTS
+// ============================================================
+
+model Contact {
+  id        String        @id @default(uuid())
+  name      String?
+  phone     String
+  email     String?
+  tags      String[]      @default([])
+  lists     String[]      @default([])
+  status    ContactStatus @default(ACTIVE)
+  avatarUrl String?
+  metadata  Json          @default("{}")
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  conversations Conversation[]
+  patient       Patient?
+  feedbacks     Feedback[]
+  tickets       Ticket[]       @relation("TicketContact")
+
+  @@index([phone])
+  @@index([status])
+  @@index([name])
+  @@map("contacts")
+}
+
+// ============================================================
+// CRM: PATIENTS
+// ============================================================
+
+model Patient {
+  id           String   @id @default(uuid())
+  contactId    String?  @unique
+  name         String
+  phone        String?
+  email        String?
+  uhid         String?  @unique
+  age          Int?
+  gender       String?
+  location     String?
+  healthIssues String[] @default([])
+  metadata     Json     @default("{}")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  contact      Contact?      @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  conversations Conversation[]
+  appointments Appointment[]
+  feedbacks    Feedback[]
+  tickets      Ticket[]      @relation("TicketPatient")
+
+  @@index([uhid])
+  @@index([phone])
+  @@map("patients")
+}
+
+// ============================================================
+// CRM: CONVERSATIONS & MESSAGES
+// ============================================================
+
+model Conversation {
+  id                 String             @id @default(uuid())
+  contactId          String
+  patientId          String?
+  assignedAgentId    String?
+  channel            ChannelType        @default(WHATSAPP)
+  status             ConversationStatus @default(ACTIVE)
+  sessionExpiresAt   DateTime?
+  lastMessageAt      DateTime?
+  lastMessagePreview String?
+  metadata           Json               @default("{}")
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  contact       Contact       @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  patient       Patient?      @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  assignedAgent User?         @relation("ConversationAgent", fields: [assignedAgentId], references: [id], onDelete: SetNull)
+  messages      Message[]
+  chatSummaries ChatSummary[]
+  tasks         Task[]
+
+  @@index([contactId])
+  @@index([assignedAgentId])
+  @@index([status])
+  @@index([channel])
+  @@index([lastMessageAt(sort: Desc)])
+  @@map("conversations")
+}
+
+model Message {
+  id             String        @id @default(uuid())
+  conversationId String
+  sender         MessageSender
+  senderName     String?
+  type           MessageType   @default(TEXT)
+  content        String?
+  metadata       Json          @default("{}")
+  createdAt      DateTime      @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@index([createdAt])
+  @@map("messages")
+}
+
+model ChatSummary {
+  id             String   @id @default(uuid())
+  conversationId String
+  summary        String
+  generatedById  String?
+  createdAt      DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  generatedBy  User?        @relation(fields: [generatedById], references: [id], onDelete: SetNull)
+
+  @@map("chat_summaries")
+}
+
+// ============================================================
+// CRM: TASKS
+// ============================================================
+
+model Task {
+  id             String       @id @default(uuid())
+  title          String
+  description    String?
+  type           TaskType     @default(FOLLOW_UP)
+  leadName       String?
+  leadContact    String?
+  priority       TaskPriority @default(MEDIUM)
+  assignedToId   String?
+  startDate      DateTime?
+  endDate        DateTime?
+  status         TaskStatus   @default(PENDING)
+  outcome        String?
+  source         TaskSource   @default(MANUAL)
+  callQuality    String?
+  dispositions   String[]     @default([])
+  conversationId String?
+  createdById    String?
+  statusHistory  Json         @default("[]")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  assignedTo   User?         @relation("TaskAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdBy    User?         @relation("TaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  @@index([assignedToId])
+  @@index([status])
+  @@index([priority])
+  @@index([source])
+  @@map("tasks")
+}
+
+// ============================================================
+// CRM: APPOINTMENTS
+// ============================================================
+
+model Appointment {
+  id              String            @id @default(uuid())
+  patientId       String?
+  name            String
+  phone           String?
+  uhid            String?
+  appointmentDate DateTime
+  appointmentWith String?
+  status          AppointmentStatus @default(SCHEDULED)
+  notes           String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  patient Patient? @relation(fields: [patientId], references: [id], onDelete: SetNull)
+
+  @@index([appointmentDate])
+  @@index([status])
+  @@map("appointments")
+}
+
+// ============================================================
+// CRM: PROMOTIONS
+// ============================================================
+
+model WhatsAppTemplate {
+  id            String           @id @default(uuid())
+  name          String
+  category      TemplateCategory @default(MARKETING)
+  status        TemplateStatus   @default(PENDING_APPROVAL)
+  language      String           @default("en")
+  content       String?
+  headerContent String?
+  footerContent String?
+  buttons       Json             @default("[]")
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  broadcasts            Broadcast[]
+  engagedReEngagement   ReEngagementRule[] @relation("EngagedTemplate")
+  notEngagedReEngagement ReEngagementRule[] @relation("NotEngagedTemplate")
+
+  @@map("whatsapp_templates")
+}
+
+model Broadcast {
+  id             String          @id @default(uuid())
+  name           String
+  channel        ChannelType     @default(WHATSAPP)
+  templateId     String?
+  scheduledAt    DateTime?
+  contactCount   Int             @default(0)
+  sentCount      Int             @default(0)
+  deliveredCount Int             @default(0)
+  readCount      Int             @default(0)
+  failedCount    Int             @default(0)
+  status         BroadcastStatus @default(DRAFT)
+  createdById    String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  template  WhatsAppTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  createdBy User?             @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([channel])
+  @@map("broadcasts")
+}
+
+model ReEngagementRule {
+  id                   String   @id @default(uuid())
+  templateName         String
+  engagedTemplateId    String?
+  notEngagedTemplateId String?
+  delayMinutes         Int      @default(60)
+  engagementOption     String?
+  startDate            DateTime?
+  endDate              DateTime?
+  isActive             Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  engagedTemplate    WhatsAppTemplate? @relation("EngagedTemplate", fields: [engagedTemplateId], references: [id], onDelete: SetNull)
+  notEngagedTemplate WhatsAppTemplate? @relation("NotEngagedTemplate", fields: [notEngagedTemplateId], references: [id], onDelete: SetNull)
+
+  @@map("re_engagement_rules")
+}
+
+// ============================================================
+// CRM: FEEDBACKS
+// ============================================================
+
+model Feedback {
+  id             String   @id @default(uuid())
+  patientId      String?
+  contactId      String?
+  rating         Decimal? @db.Decimal(2, 1)
+  comments       String?
+  department     String?
+  waitTime       Int?
+  replyGiven     Boolean  @default(false)
+  actionRequired Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  patient Patient? @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  contact Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  @@index([department])
+  @@index([rating])
+  @@map("feedbacks")
+}
+
+model FeedbackSchedule {
+  id                String   @id @default(uuid())
+  name              String
+  templateId        String?
+  scheduledAt       DateTime?
+  isActive          Boolean  @default(true)
+  contactListFilter String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@map("feedback_schedules")
+}
+
+// ============================================================
+// CRM: TICKETS
+// ============================================================
+
+model Ticket {
+  id           String         @id @default(uuid())
+  patientId    String?
+  contactId    String?
+  subject      String
+  ticketNumber String         @unique
+  status       TicketStatus   @default(OPEN)
+  priority     TicketPriority @default(MEDIUM)
+  assignedToId String?
+  description  String?
+  resolvedAt   DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  patient    Patient? @relation("TicketPatient", fields: [patientId], references: [id], onDelete: SetNull)
+  contact    Contact? @relation("TicketContact", fields: [contactId], references: [id], onDelete: SetNull)
+  assignedTo User?    @relation("TicketAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([ticketNumber])
+  @@map("tickets")
+}
