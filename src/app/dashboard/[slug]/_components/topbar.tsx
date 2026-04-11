@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { dashboards } from "@/lib/dashboards";
 
-export function Topbar({ userName }: { userName: string }) {
+export function Topbar({ slug, userName }: { slug: string; userName: string }) {
   const router = useRouter();
   const initials = userName
     .split(" ")
@@ -16,7 +16,7 @@ export function Topbar({ userName }: { userName: string }) {
   return (
     <header className="flex h-16 items-center gap-4 border-b border-slate-200 bg-white px-6">
       <select
-        defaultValue="patient-retention-engine"
+        value={slug}
         onChange={(e) => router.push(`/dashboard/${e.target.value}`)}
         className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 outline-none focus:border-slate-900"
       >

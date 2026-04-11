@@ -1,48 +1,57 @@
-import { getServerSession } from "next-auth";
-import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { authOptions } from "@/lib/auth";
-import { dashboards, getDashboard } from "@/lib/dashboards";
+import { getDashboard } from "@/lib/dashboards";
 
-export function generateStaticParams() {
-  return dashboards.map((d) => ({ slug: d.slug }));
-}
+const stats = [
+  { label: "Active patients", value: "0", accent: "text-emerald-600" },
+  { label: "At risk", value: "0", accent: "text-amber-600" },
+  { label: "Churned (30d)", value: "0", accent: "text-rose-600" },
+  { label: "Retention rate", value: "—", accent: "text-violet-600" },
+];
 
-export default async function DashboardDetail({
+export default async function Overview({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
-  const session = await getServerSession(authOptions);
-  if (!session) redirect("/login");
-
   const { slug } = await params;
-  const dash = getDashboard(slug);
-  if (!dash) notFound();
+  const dash = getDashboard(slug)!;
 
   return (
-    <main className="flex-1 bg-slate-50 px-6 py-12">
-      <div className="mx-auto max-w-5xl">
-        <Link href="/dashboard" className="text-sm text-slate-500 hover:underline">
-          ← All dashboards
-        </Link>
-        <div className={`mt-4 h-1 w-24 rounded bg-gradient-to-r ${dash.accent}`} />
-        <h1 className="mt-4 text-3xl font-semibold text-slate-900">{dash.title}</h1>
-        <p className="mt-2 text-slate-500">{dash.description}</p>
-
-        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div
-              key={i}
-              className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200"
-            >
-              <div className="h-3 w-16 rounded bg-slate-200" />
-              <div className="mt-4 h-8 w-24 rounded bg-slate-100" />
-              <div className="mt-6 h-24 w-full rounded bg-slate-50" />
-            </div>
-          ))}
-        </div>
+    <div className="mx-auto max-w-6xl">
+      <div className="flex items-center gap-2 text-slate-900">
+        <div className="h-6 w-1 rounded bg-violet-600" />
+        <h1 className="text-2xl font-semibold">Dashboard</h1>
       </div>
-    </main>
+      <p className="mt-1 text-sm text-slate-500">{dash.title} overview</p>
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {stats.map((s) => (
+          <div
+            key={s.label}
+            className="rounded-2xl border border-slate-200 bg-white p-5"
+          >
+            <div className="text-xs font-medium uppercase tracking-wide text-slate-400">
+              {s.label}
+            </div>
+            <div className={`mt-2 text-3xl font-semibold ${s.accent}`}>
+              {s.value}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6">
+        <h2 className="text-lg font-semibold text-slate-900">Get started</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Add your first patient to start tracking retention.
+        </p>
+        <Link
+          href={`/dashboard/${slug}/patients`}
+          className="mt-4 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+        >
+          Manage patients →
+        </Link>
+      </div>
+    </div>
   );
 }

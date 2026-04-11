@@ -3,22 +3,21 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const BASE = "/dashboard/patient-retention-engine";
-
-const nav = [
-  { label: "Dashboard", href: BASE, icon: "▦" },
-  { label: "Patients", href: `${BASE}/patients`, icon: "◉" },
-  { label: "Conversations", href: `${BASE}/conversations`, icon: "✉" },
-  { label: "Appointments", href: `${BASE}/appointments`, icon: "◷" },
-  { label: "Contacts", href: `${BASE}/contacts`, icon: "☏" },
-  { label: "Promotions", href: `${BASE}/promotions`, icon: "★" },
-  { label: "Settings", href: `${BASE}/settings`, icon: "⚙" },
-  { label: "Help & Support", href: `${BASE}/help`, icon: "?" },
-  { label: "Feedbacks", href: `${BASE}/feedbacks`, icon: "♡" },
+const items = [
+  { label: "Dashboard", seg: "", icon: "▦" },
+  { label: "Patients", seg: "patients", icon: "◉" },
+  { label: "Conversations", seg: "conversations", icon: "✉" },
+  { label: "Appointments", seg: "appointments", icon: "◷" },
+  { label: "Contacts", seg: "contacts", icon: "☏" },
+  { label: "Promotions", seg: "promotions", icon: "★" },
+  { label: "Settings", seg: "settings", icon: "⚙" },
+  { label: "Help & Support", seg: "help", icon: "?" },
+  { label: "Feedbacks", seg: "feedbacks", icon: "♡" },
 ];
 
-export function Sidebar() {
+export function Sidebar({ slug }: { slug: string }) {
   const pathname = usePathname();
+  const base = `/dashboard/${slug}`;
 
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white">
@@ -47,15 +46,16 @@ export function Sidebar() {
       </div>
 
       <nav className="flex-1 space-y-0.5 px-3">
-        {nav.map((item) => {
+        {items.map((item) => {
+          const href = item.seg ? `${base}/${item.seg}` : base;
           const active =
-            item.href === BASE
-              ? pathname === BASE
-              : pathname === item.href || pathname.startsWith(`${item.href}/`);
+            item.seg === ""
+              ? pathname === base
+              : pathname === href || pathname.startsWith(`${href}/`);
           return (
             <Link
-              key={item.href}
-              href={item.href}
+              key={item.label}
+              href={href}
               className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
                 active
                   ? "bg-violet-50 text-violet-700"

@@ -220,7 +220,7 @@ export function PatientsClient() {
                 required
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="input"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-900"
               />
             </Field>
             <div className="grid grid-cols-2 gap-4">
@@ -229,7 +229,7 @@ export function PatientsClient() {
                   required
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                  className="input"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-900"
                 />
               </Field>
               <Field label="Email">
@@ -238,7 +238,7 @@ export function PatientsClient() {
                   required
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  className="input"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-900"
                 />
               </Field>
             </div>
@@ -249,7 +249,7 @@ export function PatientsClient() {
                   required
                   value={form.age}
                   onChange={(e) => setForm({ ...form, age: e.target.value })}
-                  className="input"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-900"
                 />
               </Field>
               <Field label="Gender">
@@ -258,7 +258,7 @@ export function PatientsClient() {
                   onChange={(e) =>
                     setForm({ ...form, gender: e.target.value as NewPatient["gender"] })
                   }
-                  className="input"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-900"
                 >
                   <option>Male</option>
                   <option>Female</option>
@@ -270,7 +270,7 @@ export function PatientsClient() {
                   required
                   value={form.location}
                   onChange={(e) => setForm({ ...form, location: e.target.value })}
-                  className="input"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-900"
                 />
               </Field>
             </div>
@@ -304,10 +304,7 @@ export function PatientsClient() {
             <Row label="Gender" value={viewing.gender} />
             <Row label="Location" value={viewing.location} />
             <Row label="Status" value={viewing.status} />
-            <Row
-              label="Joined"
-              value={new Date(viewing.joined).toLocaleString()}
-            />
+            <Row label="Joined" value={new Date(viewing.joined).toLocaleString()} />
             <Row
               label="Last contacted"
               value={
@@ -319,20 +316,6 @@ export function PatientsClient() {
           </dl>
         </Modal>
       )}
-
-      <style jsx>{`
-        .input {
-          width: 100%;
-          border-radius: 0.5rem;
-          border: 1px solid rgb(203 213 225);
-          padding: 0.5rem 0.75rem;
-          font-size: 0.875rem;
-          outline: none;
-        }
-        .input:focus {
-          border-color: rgb(15 23 42);
-        }
-      `}</style>
     </div>
   );
 }
